@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WAJA - Wadah Aksi Jaga Aman</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .leaflet-popup-content-wrapper {
+            border-radius: 12px;
+            padding: 4px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .custom-pulsing-dot {
+            width: 14px;
+            height: 14px;
+            background: #3b82f6;
+            border: 2px solid white;
+            border-radius: 50%;
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.4);
+            animation: pulse-ring 1.5s infinite;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(59, 130, 246, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Modal Izin Akses Lokasi Kustom -->
+    <div id="modal-izin-lokasi" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-[9999] flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 text-center space-y-5 animate-fade-in">
+            <div class="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center text-3xl mx-auto shadow-inner">
+                <i class="fa-solid fa-location-dot animate-bounce"></i>
+            </div>
+            <div>
+                <h3 class="font-extrabold text-xl text-slate-900">Izin Akses Lokasi</h3>
+                <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+                    Aplikasi WAJA memerlukan izin akses lokasi GPS perangkat Anda untuk melacak posisi sekitar secara real-time dan mempermudah pelaporan jalan rusak.
+                </p>
+            </div>
+            <div class="flex flex-col gap-2 pt-2">
+                <button onclick="prosesIzinLokasi(true)" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3 rounded-xl shadow-lg shadow-emerald-600/20 transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-circle-check"></i> Ya, Berikan Akses GPS
+                </button>
+                <button onclick="prosesIzinLokasi(false)" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl transition text-sm">
+                    Gunakan Lokasi Default (Banjarbaru)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header / Navbar -->
+    <header class="bg-slate-900 text-white sticky top-0 z-[1000] shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="bg-emerald-500 text-slate-950 p-2 rounded-xl flex items-center justify-center font-extrabold text-lg shadow-lg shadow-emerald-500/20">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                            WAJA <span class="text-xs bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-500/30">Wadah Aksi Jaga Aman</span>
+                        </h1>
+                    </div>
+                </div>
+                <!-- Navigation Tabs -->
+                <nav class="hidden md:flex space-x-1">
+                    <button onclick="switchTab('peta')" id="btn-tab-peta" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold transition bg-slate-800 text-emerald-400">
+                        <i class="fa-solid fa-map-location-dot mr-1.5"></i>Peta Jaga Aman
+                    </button>
+                    <button onclick="switchTab('lapor')" id="btn-tab-lapor" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition">
+                        <i class="fa-solid fa-triangle-exclamation mr-1.5"></i>Lapor Jalan Rusak
+                    </button>
+                    <button onclick="switchTab('edukasi')" id="btn-tab-edukasi" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition">
+                        <i class="fa-solid fa-book-open mr-1.5"></i>Buku Edukasi Aman
+                    </button>
+                    <button onclick="switchTab('misi')" id="btn-tab-misi" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition">
+                        <i class="fa-solid fa-medal mr-1.5"></i>Misi & Skor
+                    </button>
+                    <button onclick="switchTab('petugas-login')" id="btn-tab-petugas-login" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold text-amber-400 hover:bg-amber-950/40 transition">
+                        <i class="fa-solid fa-user-gear mr-1.5"></i>Portal Petugas PU
+                    </button>
+                </nav>
+                <div class="md:hidden">
+                    <button onclick="toggleMobileMenu()" class="text-slate-400 hover:text-white focus:outline-none p-2">
+                        <i class="fa-solid fa-bars text-xl"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <!-- Mobile Dropdown Navigation -->
+        <div id="mobile-menu" class="hidden md:hidden bg-slate-900 border-t border-slate-800 px-4 py-3 space-y-2">
+            <button onclick="switchTab('peta'); toggleMobileMenu();" class="w-full text-left px-4 py-2.5 rounded-lg text-sm font-semibold text-white bg-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-map-location-dot text-emerald-400"></i>Peta Jaga Aman
+            </button>
+            <button onclick="switchTab('lapor'); toggleMobileMenu();" class="w-full text-left px-4 py-2.5 rounded-lg text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white flex items-center gap-2">
+                <i class="fa-solid fa-triangle-exclamation text-red-400"></i>Lapor Jalan Rusak
+            </button>
+            <button onclick="switchTab('edukasi'); toggleMobileMenu();" class="w-full text-left px-4 py-2.5 rounded-lg text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white flex items-center gap-2">
+                <i class="fa-solid fa-book-open text-blue-400"></i>Buku Edukasi Aman
+            </button>
+            <button onclick="switchTab('misi'); toggleMobileMenu();" class="w-full text-left px-4 py-2.5 rounded-lg text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white flex items-center gap-2">
+                <i class="fa-solid fa-medal text-amber-400"></i>Misi & Skor
+            </button>
+            <button onclick="switchTab('petugas-login'); toggleMobileMenu();" class="w-full text-left px-4 py-2.5 rounded-lg text-sm font-semibold text-amber-400 hover:bg-amber-950/40 flex items-center gap-2">
+                <i class="fa-solid fa-user-gear"></i>Portal Petugas PU
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow flex flex-col relative">
+
+        <!-- Banner Cuaca di Atas -->
+        <div class="bg-gradient-to-r from-blue-700 to-indigo-800 text-white px-4 py-2.5 shadow-sm text-sm">
+            <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="bg-white/20 px-2 py-0.5 rounded-md font-bold text-xs uppercase" id="weather-badge">Deteksi Cuaca</span>
+                    <span id="weather-text" class="font-medium">Mendeteksi cuaca jalanan...</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <span class="text-xs text-indigo-200 hidden sm:inline"><i class="fa-solid fa-location-crosshairs mr-1"></i> Area Deteksi: Koordinat Anda Saat Ini</span>
+                    <button onclick="simulasikanCuaca()" class="bg-white/10 hover:bg-white/20 transition px-2 py-1 rounded text-xs font-semibold flex items-center gap-1">
+                        <i class="fa-solid fa-arrows-rotate"></i> Ubah Simulasi Cuaca
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- APP TAB: 1. PETA JAGA AMAN -->
+        <section id="tab-peta" class="tab-content flex-grow flex flex-col md:flex-row h-[calc(100vh-10rem)]">
+            <!-- Sidebar Fitur Peta (Kiri) -->
+            <div class="w-full md:w-80 bg-white border-r border-slate-200 p-4 flex flex-col gap-4 overflow-y-auto shrink-0 shadow-sm">
+                <div>
+                    <h2 class="font-bold text-lg text-slate-900">Filter Informasi Peta</h2>
+                    <p class="text-xs text-slate-500">Pilih data yang ingin Anda tampilkan pada peta keselamatan jalanan</p>
+                </div>
+
+                <!-- Layer Filters -->
+                <div class="space-y-2">
+                    <label class="flex items-center justify-between p-2.5 rounded-lg hover:bg-slate-50 border border-slate-100 transition cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-sm"><i class="fa-solid fa-signs-post"></i></span>
+                            <div>
+                                <span class="text-sm font-semibold text-slate-800">Rambu Lalu Lintas</span>
+                                <p class="text-[10px] text-slate-400">Batas kecepatan, dilarang parkir, dll</p>
+                            </div>
+                        </div>
+                        <input type="checkbox" checked id="filter-rambu" onchange="toggleLayers()" class="w-4.5 h-4.5 text-emerald-600 border-slate-300 rounded focus:ring-emerald-500">
+                    </label>
+
+                    <label class="flex items-center justify-between p-2.5 rounded-lg hover:bg-slate-50 border border-slate-100 transition cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-sm"><i class="fa-solid fa-triangle-exclamation"></i></span>
+                            <div>
+                                <span class="text-sm font-semibold text-slate-800">Titik Rawan Kecelakaan</span>
+                                <p class="text-[10px] text-slate-400">Peringatan tanjakan/tikungan tajam</p>
+                            </div>
+                        </div>
+                        <input type="checkbox" checked id="filter-rawan" onchange="toggleLayers()" class="w-4.5 h-4.5 text-emerald-600 border-slate-300 rounded focus:ring-emerald-500">
+                    </label>
+
+                    <label class="flex items-center justify-between p-2.5 rounded-lg hover:bg-slate-50 border border-slate-100 transition cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-sm"><i class="fa-solid fa-hospital"></i></span>
+                            <div>
+                                <span class="text-sm font-semibold text-slate-800">Rumah Sakit Terdekat</span>
+                                <p class="text-[10px] text-slate-400">IGD 24 jam & pertolongan darurat</p>
+                            </div>
+                        </div>
+                        <input type="checkbox" checked id="filter-rs" onchange="toggleLayers()" class="w-4.5 h-4.5 text-emerald-600 border-slate-300 rounded focus:ring-emerald-500">
+                    </label>
+
+                    <label class="flex items-center justify-between p-2.5 rounded-lg hover:bg-slate-50 border border-slate-100 transition cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-sm"><i class="fa-solid fa-building-shield"></i></span>
+                            <div>
+                                <span class="text-sm font-semibold text-slate-800">Kantor Polisi</span>
+                                <p class="text-[10px] text-slate-400">Pos Polantas & keamanan jalan</p>
+                            </div>
+                        </div>
+                        <input type="checkbox" checked id="filter-polisi" onchange="toggleLayers()" class="w-4.5 h-4.5 text-emerald-600 border-slate-300 rounded focus:ring-emerald-500">
+                    </label>
+
+                    <label class="flex items-center justify-between p-2.5 rounded-lg hover:bg-slate-50 border border-slate-100 transition cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-sm"><i class="fa-solid fa-road-barrier"></i></span>
+                            <div>
+                                <span class="text-sm font-semibold text-slate-800">Laporan Jalan Rusak</span>
+                                <p class="text-[10px] text-slate-400">Laporan aktif dari warga sekitar</p>
+                            </div>
+                        </div>
+                        <input type="checkbox" checked id="filter-rusak" onchange="toggleLayers()" class="w-4.5 h-4.5 text-emerald-600 border-slate-300 rounded focus:ring-emerald-500">
+                    </label>
+                </div>
+
+                <!-- Live Statistics -->
+                <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 mt-auto">
+                    <h3 class="font-bold text-xs text-slate-400 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                        <i class="fa-solid fa-chart-simple"></i> Statistik Komunitas Aktif
+                    </h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-white p-2.5 rounded-lg border border-slate-200/60 shadow-sm text-center">
+                            <span class="text-slate-500 text-[10px] block font-medium">Titik Diperbaiki</span>
+                            <span id="stat-repaired" class="text-lg font-bold text-emerald-600">8 Titik</span>
+                        </div>
+                        <div class="bg-white p-2.5 rounded-lg border border-slate-200/60 shadow-sm text-center">
+                            <span class="text-slate-500 text-[10px] block font-medium">Warga Aktif</span>
+                            <span id="stat-active-users" class="text-lg font-bold text-indigo-600">142 User</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Area Peta Utama (Kanan) -->
+            <div class="flex-grow relative h-full">
+                <!-- Map Container -->
+                <div id="main-map" class="w-full h-full z-0"></div>
+
+                <!-- Floating Info Card -->
+                <div class="absolute bottom-4 left-4 bg-white/95 backdrop-blur shadow-xl border border-slate-200/80 p-3 rounded-xl max-w-sm z-[500]" id="map-interaction-guide">
+                    <div class="flex items-start gap-2.5">
+                        <div class="text-amber-500 text-base mt-0.5"><i class="fa-solid fa-circle-info"></i></div>
+                        <div>
+                            <h4 class="font-bold text-xs text-slate-900">Klik Rambu di Peta</h4>
+                            <p class="text-[11px] text-slate-600 leading-relaxed">Ketuk setiap penanda rambu untuk melihat detail, nama lengkap, kegunaan, dan rujukan hukum undang-undang keselamatan berlalu lintas.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Floating GPS Button -->
+                <button onclick="trackingLokasiSaya()" class="absolute top-4 right-4 bg-white text-slate-800 p-3 rounded-full shadow-lg border border-slate-200 hover:bg-slate-50 transition duration-200 z-[500] flex items-center justify-center" title="Fokuskan ke lokasi saya">
+                    <i class="fa-solid fa-location-crosshairs text-lg text-emerald-600 animate-pulse"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- APP TAB: 2. LAPOR JALAN RUSAK -->
+        <section id="tab-lapor" class="tab-content hidden flex-grow bg-slate-50 p-4 sm:p-6 lg:p-8">
+            <div class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Formulir Laporan (Kiri) -->
+                <div class="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col gap-4">
+                    <div>
+                        <span class="text-[10px] font-bold tracking-wider text-emerald-600 uppercase bg-emerald-50 px-2 py-1 rounded-md">Layanan Warga</span>
+                        <h2 class="font-extrabold text-2xl text-slate-900 mt-1.5">Lapor Jalan Rusak</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Setiap laporan tervalidasi menyumbangkan <span class="font-semibold text-emerald-600">+100 poin</span> pada papan peringkat Anda.</p>
+                    </div>
+
+                    <form id="form-laporan-rusak" onsubmit="submitLaporanJalan(event)" class="space-y-3.5">
+                        <!-- Tracking Alamat Otomatis -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Lokasi & Alamat Kerusakan</label>
+                            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col gap-2">
+                                <div class="flex items-start justify-between gap-2">
+                                    <span class="text-xs text-slate-600 flex gap-1.5 font-medium">
+                                        <i class="fa-solid fa-map-location-dot text-emerald-600 mt-0.5"></i>
+                                        <span id="address-display" class="leading-relaxed">Sedang melacak alamat lokasi...</span>
+                                    </span>
+                                    <button type="button" onclick="laporAutoTrack()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3 py-1.5 rounded-lg shadow-md transition flex items-center gap-1.5 shrink-0">
+                                        <i class="fa-solid fa-compass"></i> Tracking Otomatis
+                                    </button>
+                                </div>
+                                <p class="text-[10px] text-slate-400">Atau ketuk lokasi secara langsung pada peta di samping kanan untuk memosisikan alamat secara akurat.</p>
+                            </div>
+                        </div>
+
+                        <!-- Deskripsi -->
+                        <div>
+                            <label for="lapor-deskripsi" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Deskripsi Kerusakan</label>
+                            <textarea id="lapor-deskripsi" required rows="3" placeholder="Contoh: Jalan berlubang lebar sekitar 50cm, kedalaman 10cm. Sangat membahayakan pengendara motor di malam hari." class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition outline-none"></textarea>
+                        </div>
+
+                        <!-- Kategori Bahaya -->
+                        <div>
+                            <label for="lapor-kategori" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Tingkat Kerusakan & Bahaya</label>
+                            <select id="lapor-kategori" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition outline-none">
+                                <option value="Lubang Besar Dangkal">Lubang Besar Dangkal (Kuning)</option>
+                                <option value="Lubang Dalam & Tajam">Lubang Dalam & Tajam (Merah)</option>
+                                <option value="Jalan Retak/Bergelombang">Jalan Retak / Bergelombang (Kuning)</option>
+                                <option value="Aspal Amblas">Aspal Amblas / Longsor (Merah)</option>
+                            </select>
+                        </div>
+
+                        <!-- Upload Foto -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Foto Bukti Kerusakan</label>
+                            <div class="border-2 border-dashed border-slate-200 rounded-xl p-4 text-center hover:bg-slate-50 transition cursor-pointer relative" id="photo-upload-container">
+                                <input type="file" id="lapor-foto" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer" onchange="previewFotoLaporan(event)">
+                                <div id="upload-prompt" class="space-y-1">
+                                    <i class="fa-solid fa-camera text-2xl text-slate-400"></i>
+                                    <p class="text-xs text-slate-600 font-semibold">Klik untuk Mengunggah Foto</p>
+                                    <p class="text-[10px] text-slate-400">Format PNG, JPG atau JPEG</p>
+                                </div>
+                                <div id="upload-preview" class="hidden">
+                                    <img src="" id="img-preview" class="max-h-28 mx-auto rounded-lg shadow border border-slate-100 object-cover">
+                                    <button type="button" onclick="cancelPreviewFoto(event)" class="mt-2 text-xs text-red-600 font-bold hover:underline"><i class="fa-solid fa-trash-can mr-1"></i>Hapus Foto</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Submit Button -->
+                        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow-lg shadow-emerald-600/10 hover:shadow-emerald-600/20 transition duration-200 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-paper-plane"></i> Kirim Laporan Sekarang
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Peta Pemilihan Titik Laporan (Kanan) -->
+                <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col h-[500px] lg:h-auto">
+                    <div class="bg-slate-900 text-white p-4 flex items-center justify-between">
+                        <div>
+                            <h3 class="font-bold text-sm">Pilih Titik di Peta</h3>
+                            <p class="text-[10px] text-slate-400">Sentuh atau klik sembarang tempat pada peta di bawah ini untuk menentukan lokasi kerusakan jalan</p>
+                        </div>
+                        <span class="bg-slate-800 text-slate-300 text-[10px] px-2 py-1 rounded-md border border-slate-700"><i class="fa-solid fa-location-dot mr-1"></i>Peta Presisi</span>
+                    </div>
+                    <div class="flex-grow relative">
+                        <div id="lapor-map" class="w-full h-full z-0"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- APP TAB: 3. BUKU EDUKASI AMAN -->
+        <section id="tab-edukasi" class="tab-content hidden flex-grow bg-slate-50 p-4 sm:p-6 lg:p-8">
+            <div class="max-w-6xl mx-auto space-y-6">
+                <!-- Search & Filter Header -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div class="max-w-lg">
+                        <h2 class="font-extrabold text-2xl text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-book text-emerald-600"></i> Buku Edukasi Safe Driving
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-1">Direktori materi edukasi mengemudi aman & selamat di jalan raya, berdasarkan UU No. 22 Tahun 2009 Tentang Lalu Lintas dan Angkutan Jalan.</p>
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-2 shrink-0">
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                            <input type="text" id="edukasi-search" oninput="filterEdukasi()" placeholder="Cari undang-undang atau rujukan..." class="pl-9 pr-4 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none w-full sm:w-64 transition">
+                        </div>
+                        <select id="edukasi-category" onchange="filterEdukasi()" class="text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="Semua">Semua Kategori</option>
+                            <option value="Persiapan">Persiapan & Kelayakan</option>
+                            <option value="Aturan">Aturan Berkendara & Marka</option>
+                            <option value="Keselamatan">Kecepatan & Keselamatan</option>
+                            <option value="Sanksi">Sanksi & Pidana Hukum</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Catalog Grid (Minimal 30 Materi) -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="edukasi-container">
+                    <!-- Cards will be populated programmatically by JavaScript -->
+                </div>
+            </div>
+        </section>
+
+        <!-- APP TAB: 4. MISI DAN SKOR -->
+        <section id="tab-misi" class="tab-content hidden flex-grow bg-slate-50 p-4 sm:p-6 lg:p-8">
+            <div class="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-6">
+                <!-- Checklist Kesiapan Berkendara & Misi Laporan (Kiri) -->
+                <div class="md:col-span-7 space-y-6">
+                    <!-- Checklist Kesiapan -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+                            <div>
+                                <h3 class="font-extrabold text-lg text-slate-900">Checklist Kesiapan Berkendara</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">Lengkapi kesiapan harian untuk klaim poin keselamatan</p>
+                            </div>
+                            <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-xs px-2.5 py-1 rounded-lg" id="ready-points-status">0 / 4 Terpenuhi</span>
+                        </div>
+
+                        <div class="space-y-3">
+                            <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-100 hover:bg-slate-50 transition cursor-pointer">
+                                <input type="checkbox" onchange="updateChecklistProgress()" class="chk-safety w-4.5 h-4.5 text-emerald-600 border-slate-300 rounded focus:ring-emerald-500 mt-0.5">
+                                <div>
+                                    <span class="text-sm font-bold text-slate-800">Membawa Surat Izin Mengemudi (SIM) yang Aktif</span>
+                                    <p class="text-xs text-slate-400">Melanggar Pasal 281 UU No. 22/2009 berisiko denda/kurungan pidana</p>
+                                </div>
+                            </label>
+
+                            <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-100 hover:bg-slate-50 transition cursor-pointer">
+                                <input type="checkbox" onchange="updateChecklistProgress()" class="chk-safety w-4.5 h-4.5 text-emerald-600 border-slate-300 rounded focus:ring-emerald-500 mt-0.5">
+                                <div>
+                                    <span class="text-sm font-bold text-slate-800">Memakai Helm Berstandar SNI (Roda Dua) / Sabuk Pengaman (Roda Empat)</span>
+                                    <p class="text-xs text-slate-400">Helm melindungi dari benturan kepala, wajib dikunci klik sempurna</p>
+                                </div>
+                            </label>
+
+                            <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-100 hover:bg-slate-50 transition cursor-pointer">
+                                <input type="checkbox" onchange="updateChecklistProgress()" class="chk-safety w-4.5 h-4.5 text-emerald-600 border-slate-300 rounded focus:ring-emerald-500 mt-0.5">
+                                <div>
+                                    <span class="text-sm font-bold text-slate-800">Pengecekan Tekanan Ban & Sistem Pengereman</span>
+                                    <p class="text-xs text-slate-400">Pastikan rem tidak blong dan kembangan ban masih tebal dan bertekanan pas</p>
+                                </div>
+                            </label>
+
+                            <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-100 hover:bg-slate-50 transition cursor-pointer">
+                                <input type="checkbox" onchange="updateChecklistProgress()" class="chk-safety w-4.5 h-4.5 text-emerald-600 border-slate-300 rounded focus:ring-emerald-500 mt-0.5">
+                                <div>
+                                    <span class="text-sm font-bold text-slate-800">Kondisi Lampu Utama & Sein Berfungsi Sempurna</span>
+                                    <p class="text-xs text-slate-400">Lampu utama wajib menyala di siang dan malam hari bagi pemotor</p>
+                                </div>
+                            </label>
+                        </div>
+
+                        <!-- Claim Button -->
+                        <button onclick="klaimPoinKeselamatan()" id="btn-klaim-safety" disabled class="w-full mt-4 bg-slate-100 text-slate-400 font-bold py-2.5 rounded-xl cursor-not-allowed transition flex items-center justify-center gap-1.5 text-sm">
+                            <i class="fa-solid fa-gift"></i> Klaim Poin Keselamatan (+50 Poin)
+                        </button>
+                    </div>
+
+                    <!-- Misi Laporan Jalan -->
+                    <div class="bg-gradient-to-br from-indigo-900 to-slate-900 text-white p-6 rounded-2xl shadow-md space-y-4">
+                        <div class="flex items-center gap-3">
+                            <span class="w-10 h-10 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-lg"><i class="fa-solid fa-route"></i></span>
+                            <div>
+                                <h3 class="font-extrabold text-base">Misi Penyelamat Jalan</h3>
+                                <p class="text-xs text-slate-400">Mari bantu pengendara lain dengan melaporkan jalan rusak</p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-3.5">
+                            <div>
+                                <div class="flex justify-between text-xs font-semibold mb-1">
+                                    <span>Laporkan 1 Titik Kerusakan</span>
+                                    <span class="text-indigo-300" id="mission-1-text">0 / 1 Laporan</span>
+                                </div>
+                                <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                                    <div class="bg-emerald-500 h-full w-0" id="mission-1-bar"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-xs font-semibold mb-1">
+                                    <span>Laporkan 3 Titik Kerusakan (Pemberantasan Lubang)</span>
+                                    <span class="text-indigo-300" id="mission-2-text">0 / 3 Laporan</span>
+                                </div>
+                                <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                                    <div class="bg-emerald-500 h-full w-0" id="mission-2-bar"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Leaderboard (Kanan) -->
+                <div class="md:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col gap-4">
+                    <div>
+                        <h3 class="font-extrabold text-lg text-slate-900 flex items-center gap-1.5">
+                            <i class="fa-solid fa-trophy text-amber-500"></i> Papan Peringkat Pelapor
+                        </h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Pengendara aktif yang berkontribusi tinggi dalam aksi jaga aman</p>
+                    </div>
+
+                    <div class="space-y-2.5 overflow-y-auto max-h-[350px]" id="leaderboard-list">
+                        <!-- Leaderboard items will be loaded programmatically -->
+                    </div>
+
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-150 flex items-center justify-between mt-auto">
+                        <div class="flex items-center gap-2.5">
+                            <div class="bg-emerald-500 text-slate-950 w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-xs">
+                                ME
+                            </div>
+                            <div>
+                                <span class="text-xs font-bold text-slate-800">Anda (Pengguna Tamu)</span>
+                                <span class="text-[10px] text-slate-500 block" id="user-rank-info">Peringkat 5</span>
+                            </div>
+                        </div>
+                        <span class="text-xs font-extrabold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg" id="user-points-info">150 Poin</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- APP TAB: 5. PORTAL PETUGAS PU - LOGIN -->
+        <section id="tab-petugas-login" class="tab-content hidden flex-grow bg-slate-50 flex items-center justify-center p-6">
+            <div class="max-w-md w-full bg-white p-8 rounded-2xl border border-slate-200 shadow-lg text-center space-y-5">
+                <div class="w-16 h-16 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-3xl mx-auto shadow-inner">
+                    <i class="fa-solid fa-key"></i>
+                </div>
+                <div>
+                    <h2 class="font-extrabold text-xl text-slate-900">Autentikasi Petugas Dinas PU</h2>
+                    <p class="text-xs text-slate-500 mt-1">Harap masukkan PIN petugas keamanan untuk mengubah rambu atau merespons laporan jalan rusak warga.</p>
+                </div>
+                <div class="space-y-3">
+                    <div class="relative">
+                        <i class="fa-solid fa-lock absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="password" id="input-pin-petugas" placeholder="Masukkan PIN Petugas" class="w-full text-center tracking-widest pl-9 pr-3 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-lg font-bold">
+                    </div>
+                    <p class="text-[10px] text-slate-400 italic">Petunjuk PIN: Gunakan PIN <span class="font-bold text-slate-600">12072009</span></p>
+                </div>
+                <button onclick="verifikasiPinPetugas()" class="w-full bg-slate-950 text-amber-400 hover:bg-slate-900 font-extrabold py-3 rounded-xl transition shadow-md">
+                    Masuk ke Portal Petugas
+                </button>
+            </div>
+        </section>
+
+        <!-- APP TAB: 6. PORTAL PETUGAS PU - DASHBOARD (SETELAH VERIFIKASI) -->
+        <section id="tab-petugas-dashboard" class="tab-content hidden flex-grow bg-slate-50 flex flex-col md:flex-row h-[calc(100vh-10rem)]">
+            <!-- Sidebar Laporan Warga & Kelola Status (Kiri) -->
+            <div class="w-full md:w-96 bg-white border-r border-slate-200 p-4 flex flex-col gap-4 overflow-y-auto shrink-0 shadow-sm">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <h2 class="font-extrabold text-base text-slate-900 flex items-center gap-1.5">
+                            <i class="fa-solid fa-clipboard-list text-amber-600"></i> Laporan Masuk Dinas PU
+                        </h2>
+                        <p class="text-[10px] text-slate-500">Daftar laporan kerusakan infrastruktur jalan</p>
+                    </div>
+                    <button onclick="logoutPetugas()" class="text-red-600 text-xs font-bold hover:underline">
+                        <i class="fa-solid fa-right-from-bracket"></i> Keluar
+                    </button>
+                </div>
+
+                <!-- List Laporan -->
+                <div class="space-y-3 overflow-y-auto max-h-[300px] md:max-h-none flex-grow" id="petugas-laporan-container">
+                    <!-- Loaded dynamically -->
+                </div>
+            </div>
+
+            <!-- Area Manajemen Peta Rambu & Lokasi (Kanan) -->
+            <div class="flex-grow flex flex-col relative h-full">
+                <!-- Panel Petunjuk Peta Petugas -->
+                <div class="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs flex items-center justify-between z-[500]">
+                    <div class="flex items-center gap-2 text-amber-800">
+                        <i class="fa-solid fa-circle-info text-amber-600 animate-bounce"></i>
+                        <span><strong>Mode Editor PU Aktif:</strong> Ketuk langsung di bagian mana saja pada peta di bawah ini untuk menaruh rambu baru secara cepat!</span>
+                    </div>
+                    <span class="bg-amber-100 text-amber-800 font-semibold px-2 py-0.5 rounded text-[10px]">TANPA LAT/LNG</span>
+                </div>
+
+                <!-- Map Petugas -->
+                <div id="petugas-map" class="w-full h-full z-0 flex-grow"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal: Penambahan Rambu Baru (Sederhana tanpa input Lat/Lng) -->
+    <div id="modal-tambah-rambu" class="fixed inset-0 bg-slate-950/50 backdrop-blur-sm z-[2000] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden">
+            <div class="bg-slate-950 text-white p-4 flex items-center justify-between">
+                <h3 class="font-extrabold text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-signs-post text-emerald-500"></i> Pasang Rambu Kustom Baru
+                </h3>
+                <button onclick="tutupModalRambu()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form onsubmit="simpanRambuBaru(event)" class="p-6 space-y-4">
+                <input type="hidden" id="modal-rambu-lat">
+                <input type="hidden" id="modal-rambu-lng">
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Alamat Penempatan Rambu (Otomatis)</label>
+                    <div class="bg-slate-50 text-xs p-2 rounded-lg border border-slate-200 text-slate-600 leading-normal" id="modal-rambu-alamat-preview">
+                        Mendeteksi alamat titik peta...
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="modal-rambu-warna" class="block text-xs font-bold text-slate-700 uppercase mb-1">Warna Simbol</label>
+                        <select id="modal-rambu-warna" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none">
+                            <option value="kuning">Kuning (Peringatan)</option>
+                            <option value="merah">Merah (Larangan)</option>
+                            <option value="biru">Biru (Perintah)</option>
+                            <option value="hijau">Hijau (Petunjuk)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="modal-rambu-icon" class="block text-xs font-bold text-slate-700 uppercase mb-1">Simbol Ikon</label>
+                        <select id="modal-rambu-icon" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none">
+                            <option value="fa-gauge-high">Batas Kecepatan</option>
+                            <option value="fa-square-parking">Dilarang Parkir / Berhenti</option>
+                            <option value="fa-arrow-turn-right">Tikungan</option>
+                            <option value="fa-children">Anak Sekolah / Penyeberang</option>
+                            <option value="fa-circle-exclamation">Tanda Bahaya Umum</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="modal-rambu-nama" class="block text-xs font-bold text-slate-700 uppercase mb-1">Nama Rambu Kustom</label>
+                    <input type="text" id="modal-rambu-nama" required placeholder="Tulis nama rambu, cth: Rambu Batas 40km/jam Sekolah" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none">
+                </div>
+
+                <div>
+                    <label for="modal-rambu-alasan" class="block text-xs font-bold text-slate-700 uppercase mb-1">Alasan Edukasi Rambu (Ketik Sendiri)</label>
+                    <textarea id="modal-rambu-alasan" required rows="3" placeholder="Tulis alasan edukasi / hukum untuk pengendara, cth: Wajib memperlambat laju kendaraan sesuai UU No.22/2009 demi keselamatan pejalan kaki." class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"></textarea>
+                </div>
+
+                <div class="flex items-center gap-2 pt-2">
+                    <button type="button" onclick="tutupModalRambu()" class="w-1/2 border border-slate-200 text-slate-700 font-bold py-2.5 rounded-xl hover:bg-slate-50 transition text-xs">Batal</button>
+                    <button type="submit" class="w-1/2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl shadow transition text-xs">Pasang Sekarang</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast-notif" class="fixed bottom-6 right-6 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border border-slate-800 z-[9999] transition transform translate-y-24 opacity-0 flex items-center gap-2.5 max-w-sm">
+        <span id="toast-icon" class="text-emerald-400 text-lg"><i class="fa-solid fa-circle-check"></i></span>
+        <span id="toast-message" class="text-xs font-semibold leading-normal">Berhasil memperbarui status laporan!</span>
+    </div>
+
+    <!-- Javascript Logical Systems -->
+    <script>
+        // MASTER STATE
+        let activeTab = 'peta';
+        let currentMap = null;
+        let reportMap = null;
+        let petugasMap = null;
+        let isPetugasAuthenticated = false;
+
+        // User Geolocation States (Default: Banjarbaru)
+        let userLocation = { lat: -3.4412, lng: 114.8294 }; 
+        let selectedLaporCoords = null;
+        let clickedMapCoordsForRambu = null;
+        let userPoints = 150;
+        let userReportsCount = 0;
+
+        // Marker Layers Holders
+        let mapMarkers = {
+            rambu: [],
+            rawan: [],
+            rs: [],
+            polisi: [],
+            rusak: []
+        };
+        let laporMarker = null;
+        let userTrackingMarker = null;
+        let petugasMarkers = [];
+
+        // DATA: Rambu Lalu Lintas bawaan
+        let masterRambu = [
+            { id: 'r1', lat: -3.4425, lng: 114.8285, tipe: 'kecepatan', warna: 'merah', icon: 'fa-gauge-high', nama: 'Rambu Batas Kecepatan 40 km/jam', edu: 'Membatasi kecepatan kendaraan demi keselamatan lingkungan permukiman dan pencegahan tabrakan fatal. Diatur dalam UU No. 22/2009 Pasal 21.' },
+            { id: 'r2', lat: -3.4398, lng: 114.8312, tipe: 'dilarang-parkir', warna: 'merah', icon: 'fa-square-parking', nama: 'Rambu Larangan Parkir', edu: 'Melarang kendaraan parkir di badan jalan demi menghindari penyempitan kapasitas jalan dan kemacetan. Pelanggaran dikenakan sanksi tilang.' },
+            { id: 'r3', lat: -3.4440, lng: 114.8350, tipe: 'tikungan-tajam', warna: 'kuning', icon: 'fa-arrow-turn-right', nama: 'Rambu Tikungan Tajam Kanan', edu: 'Pemberitahuan kepada pengendara untuk mengurangi kecepatan dan waspada terhadap visibilitas yang terbatas di tikungan. UU No. 22/2009 Pasal 106.' },
+            { id: 'r4', lat: -3.4375, lng: 114.8270, tipe: 'perlintasan-sekolah', warna: 'biru', icon: 'fa-children', nama: 'Rambu Perlintasan Anak Sekolah', edu: 'Prioritas utama diberikan kepada penyeberang jalan khususnya anak-anak sekolah. Pengendara wajib memperlambat laju kendaraan.' }
+        ];
+
+        // DATA: Titik Rawan Kecelakaan
+        let masterRawan = [
+            { id: 'rw1', lat: -3.4455, lng: 114.8310, bahaya: 'Tinggi', nama: 'Titik Rawan: Tikungan Sempit & Gelap', detail: 'Tikungan dengan minim penerangan jalan umum (PJU). Pengendara wajib menyalakan lampu utama.' },
+            { id: 'rw2', lat: -3.4380, lng: 114.8340, bahaya: 'Sedang', nama: 'Titik Rawan: Persimpangan Tanpa APILL', detail: 'Persimpangan padat kendaraan tanpa lampu pengatur lalu lintas. Dahulukan kendaraan dari lajur utama.' }
+        ];
+
+        // DATA: Layanan Darurat (Rumah Sakit & Polisi)
+        let masterDarurat = [
+            { id: 'ds1', tipe: 'rs', lat: -3.4420, lng: 114.8335, nama: 'RSUD Jaga Aman', telp: '(021) 555-0199', detail: 'Fasilitas Unit Gawat Darurat (UGD) Siaga 24 Jam.' },
+            { id: 'ds2', tipe: 'polisi', lat: -3.4390, lng: 114.8290, nama: 'Polsek Banjarbaru Utara', telp: '(021) 555-0110', detail: 'Pos Pengamanan Jalan & Penerimaan Laporan Kecelakaan.' }
+        ];
+
+        // DATA: Laporan Kerusakan Jalan (In-Memory Simulation)
+        let masterLaporanJalan = [
+            { id: 'lp1', lat: -3.4435, lng: 114.8260, alamat: 'Jl. A. Yani KM 34.5, Guntung Payung, Kec. Landasan Ulin, Banjarbaru', deskripsi: 'Lubang menganga cukup lebar dekat trotoar, membahayakan pengendara motor.', kategori: 'Lubang Dalam & Tajam', pelapor: 'Andi_Safety', foto: 'https://images.unsplash.com/photo-1515162305285-0293e4767cc2?auto=format&fit=crop&w=600&q=80', status: 'Laporan Diterima', tanggal: '21 Juli 2026' },
+            { id: 'lp2', lat: -3.4405, lng: 114.8355, alamat: 'Jl. Panglima Batur No.12, Loktabat Utara, Kec. Banjarbaru Utara, Banjarbaru', deskripsi: 'Aspal bergelombang parah setelah perbaikan galian saluran pipa.', kategori: 'Jalan Retak/Bergelombang', pelapor: 'Rina_Rider', foto: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=600&q=80', status: 'Sedang Diperbaiki', tanggal: '20 Juli 2026' }
+        ];
+
+        // DATA: Leaderboard Pengguna
+        let leaderboardData = [
+            { nama: 'Budi_JalanAman', poin: 450, laporan: 4, rank: 1, avatar: 'BJ' },
+            { nama: 'Siti_HelmetLovers', poin: 380, laporan: 3, rank: 2, avatar: 'SH' },
+            { nama: 'Doni_Penyelamat', poin: 290, laporan: 2, rank: 3, avatar: 'DP' },
+            { nama: 'Rina_Rider', poin: 220, laporan: 2, rank: 4, avatar: 'RR' },
+            { nama: 'Pengguna Tamu (Anda)', poin: 150, laporan: 1, rank: 5, avatar: 'ME' }
+        ];
+
+        // DATA: 50 Buku Edukasi Lengkap & Unik
+        let masterEdukasi = [
+            { no: 1, judul: "Kewajiban Pengendara", kategori: "Persiapan", pasal: "UU No. 22/2009 Pasal 106", detail: "Setiap orang yang mengemudikan Kendaraan Bermotor di Jalan wajib mengemudikan kendaraannya dengan wajar dan penuh konsentrasi." },
+            { no: 2, judul: "Batas Kecepatan Maksimum", kategori: "Keselamatan", pasal: "UU No. 22/2009 Pasal 21", detail: "Setiap jalan memiliki batas kecepatan maksimum yang ditetapkan demi keselamatan lingkungan perumahan, perkotaan, dan jalan bebas hambatan." },
+            { no: 3, judul: "Kelayakan Teknis Kendaraan", kategori: "Persiapan", pasal: "UU No. 22/2009 Pasal 106 Ayat 3", detail: "Setiap pengendara wajib memastikan kaca spion, lampu, klakson, dan ban dalam kondisi aman sebelum melakukan perjalanan." },
+            { no: 4, judul: "Penggunaan Helm Standar Nasional", kategori: "Keselamatan", pasal: "UU No. 22/2009 Pasal 106 Ayat 8", detail: "Pengemudi Sepeda Motor dan Penumpang Sepeda Motor wajib mengenakan helm yang memenuhi Standar Nasional Indonesia (SNI)." },
+            { no: 5, judul: "Penggunaan Sabuk Pengaman", kategori: "Keselamatan", pasal: "UU No. 22/2009 Pasal 106 Ayat 6", detail: "Setiap orang yang mengemudikan Kendaraan Bermotor Roda Empat atau lebih dan penumpang di sampingnya wajib mengenakan sabuk keselamatan." },
+            { no: 6, judul: "Larangan Penggunaan Ponsel", kategori: "Aturan", pasal: "UU No. 22/2009 Pasal 283", detail: "Menggunakan telepon genggam saat berkendara sangat dilarang karena merusak fokus berkendara dan rawan memicu kecelakaan parah." },
+            { no: 7, judul: "Kewajiban Memiliki SIM", kategori: "Persiapan", pasal: "UU No. 22/2009 Pasal 77", detail: "Setiap orang yang mengemudikan Kendaraan Bermotor di Jalan wajib memiliki Surat Izin Mengemudi sesuai dengan jenis Kendaraan Bermotor." },
+            { no: 8, judul: "Aturan Berbelok & Berbalik Arah", kategori: "Aturan", pasal: "UU No. 22/2009 Pasal 112", detail: "Pengemudi yang akan membelok atau berbalik arah wajib mengamati situasi di depan, samping, dan belakang serta memberikan isyarat lampu sein." },
+            { no: 9, judul: "Prioritas Persimpangan", kategori: "Aturan", pasal: "UU No. 22/2009 Pasal 113", detail: "Pada persimpangan sebidang yang tidak dikendalikan alat pemberi isyarat, pengemudi wajib memberikan hak utama kepada kendaraan dari jalan utama." },
+            { no: 10, judul: "Dahulukan Ambulans & Damkar", kategori: "Aturan", pasal: "UU No. 22/2009 Pasal 134", detail: "Pengguna jalan wajib mendahulukan kendaraan pemadam kebakaran yang sedang melaksanakan tugas, ambulans yang mengangkut orang sakit, dan iring-iringan jenazah." },
+            { no: 11, judul: "Aturan Menyalip Kendaraan", kategori: "Aturan", pasal: "UU No. 22/2009 Pasal 109", detail: "Pengemudi yang akan melewati kendaraan lain wajib menggunakan lajur atau jalur sebelah kanan dari kendaraan yang dilewati setelah memastikan aman." },
+            { no: 12, judul: "Melanggar Lampu Merah (APILL)", kategori: "Sanksi", pasal: "UU No. 22/2009 Pasal 287 Ayat 2", detail: "Setiap pengemudi yang melanggar alat pemberi isyarat lalu lintas dipidana kurungan paling lama 2 bulan atau denda paling banyak Rp 500.000." },
+            { no: 13, judul: "Melanggar Rambu & Marka Jalan", kategori: "Sanksi", pasal: "UU No. 22/2009 Pasal 287 Ayat 1", detail: "Melanggar perintah rambu lalu lintas atau marka jalan dipidana kurungan paling lama 2 bulan atau denda maksimal Rp 500.000." },
+            { no: 14, judul: "Tanpa Pelat Nomor Kendaraan", kategori: "Persiapan", pasal: "UU No. 22/2009 Pasal 280", detail: "Kendaraan yang tidak dipasangi Tanda Nomor Kendaraan Bermotor (TNKB) resmi dipidana kurungan paling lama 2 bulan atau denda Rp 500.000." },
+            { no: 15, judul: "Kewajiban Menyalakan Lampu Siang Hari", kategori: "Keselamatan", pasal: "UU No. 22/2009 Pasal 107 Ayat 2", detail: "Pengemudi Sepeda Motor wajib menyalakan lampu utama pada siang hari untuk mempermudah visibilitas pengendara lain dari arah berlawanan." },
+            { no: 16, judul: "Berkendara Di Bawah Pengaruh Alkohol", kategori: "Sanksi", pasal: "UU No. 22/2009 Pasal 311", detail: "Sengaja mengemudikan kendaraan bermotor dengan cara atau keadaan yang membahayakan nyawa atau barang dipidana penjara maksimal 1 tahun." },
+            { no: 17, judul: "Aturan Jarak Aman Antar Kendaraan", kategori: "Keselamatan", pasal: "UU No. 22/2009 Pasal 111", detail: "Pengemudi wajib menjaga jarak aman dengan kendaraan di depannya agar memiliki ruang pengereman darurat yang cukup." },
+            { no: 18, judul: "Kewajiban Membawa STNK", kategori: "Persiapan", pasal: "UU No. 22/2009 Pasal 106 Ayat 5", detail: "Setiap berkendara, pengemudi wajib melengkapi diri dengan Surat Tanda Nomor Kendaraan Bermotor atau Surat Tanda Coba Kendaraan Bermotor." },
+            { no: 19, judul: "Etika Menghadapi Pejalan Kaki", kategori: "Keselamatan", pasal: "UU No. 22/2009 Pasal 106 Ayat 2", detail: "Setiap pengendara wajib mengutamakan keselamatan pejalan kaki dan pesepeda yang berada di lajur khusus atau trotoar jalan." },
+            { no: 20, judul: "Larangan Balap Liar", kategori: "Sanksi", pasal: "UU No. 22/2009 Pasal 297", detail: "Mengemudikan kendaraan bermotor berbalapan di jalan raya dipidana kurungan paling lama 1 tahun atau denda maksimal Rp 3.000.000." },
+            { no: 21, judul: "Melarikan Diri Saat Kecelakaan", kategori: "Sanksi", pasal: "UU No. 22/2009 Pasal 312", detail: "Sengaja tidak menghentikan kendaraan, tidak memberikan pertolongan, atau tidak melaporkan kecelakaan dipidana penjara maksimal 3 tahun." },
+            { no: 22, judul: "Tata Cara Berhenti & Parkir", kategori: "Aturan", pasal: "UU No. 22/2009 Pasal 118", detail: "Selain kendaraan dalam keadaan darurat, setiap orang dilarang memberhentikan kendaraannya pada jalur jalan yang terdapat marka larangan." },
+            { no: 23, judul: "Perlengkapan Darurat Mobil", kategori: "Persiapan", pasal: "UU No. 22/2009 Pasal 57 Ayat 3", detail: "Setiap mobil wajib membawa ban cadangan, segitiga pengaman, dongkrak, pembuka roda, dan kotak pertolongan pertama pada kecelakaan (P3K)." },
+            { no: 24, judul: "Knalpot Bising / Tidak Standar", kategori: "Sanksi", pasal: "UU No. 22/2009 Pasal 285", detail: "Penggunaan knalpot bising yang mengganggu ketertiban umum dan kenyamanan lingkungan dipidana kurungan maksimal 1 bulan atau denda Rp 250.000." },
+            { no: 25, judul: "Sanksi Tanpa SIM Saat Berkendara", kategori: "Sanksi", pasal: "UU No. 22/2009 Pasal 281", detail: "Tiap pengendara yang tidak memiliki Surat Izin Mengemudi (SIM) dipidana kurungan paling lama 4 bulan atau denda maksimal Rp 1.000.000." },
+            { no: 26, judul: "Lajur Khusus Sepeda & Angkutan", kategori: "Aturan", pasal: "UU No. 22/2009 Pasal 108", detail: "Pengendara kendaraan bermotor wajib menggunakan lajur jalan sebelah kiri dan mendahulukan lajur khusus sepeda atau angkutan umum yang sudah ditetapkan." },
+            { no: 27, judul: "Penggunaan Lampu Hazard yang Benar", kategori: "Keselamatan", pasal: "UU No. 22/2009 Pasal 121", detail: "Lampu hazard hanya dinyalakan saat kendaraan dalam posisi darurat atau berhenti darurat di tepi jalan, bukan saat berkendara lurus di persimpangan." },
+            { no: 28, judul: "Kapasitas Penumpang Sepeda Motor", kategori: "Keselamatan", pasal: "UU No. 22/2009 Pasal 106 Ayat 9", detail: "Sepeda motor dilarang membawa penumpang lebih dari satu orang demi menjaga kestabilan kendali motor saat meluncur." },
+            { no: 29, judul: "Mengemudi Lambat di Lajur Kanan", kategori: "Aturan", pasal: "UU No. 22/2009 Pasal 108 Ayat 4", detail: "Lajur sebelah kanan hanya boleh digunakan untuk mendahului atau membelok. Berkendara lambat wajib di lajur kiri." },
+            { no: 30, judul: "Peringatan Palang Pintu KA", kategori: "Keselamatan", pasal: "UU No. 22/2009 Pasal 114", detail: "Pada perlintasan sebidang antara jalur kereta api dan jalan raya, pengemudi wajib mendahulukan kereta api dan menghentikan laju sebelum palang." },
+            { no: 31, judul: "Penggunaan Lampu Utama Malam Hari", kategori: "Keselamatan", pasal: "UU No. 22/2009 Pasal 107 Ayat 1", detail: "Mengemudi di malam hari tanpa menyalakan lampu utama sangat berbahaya karena mengurangi visibilitas pengendara sendiri dan pengguna jalan lainnya." },
+            { no: 32, judul: "Kaca Film Kendaraan", kategori: "Persiapan", pasal: "UU No. 22/2009 Pasal 48", detail: "Kaca film yang terlalu gelap (melebihi batas toleransi) dapat menghalangi pandangan pengemudi di malam hari atau saat cuaca buruk." },
+            { no: 33, judul: "Aturan Muatan Berlebih (ODOL)", kategori: "Sanksi", pasal: "UU No. 22/2009 Pasal 307", detail: "Mengemudikan kendaraan angkutan barang yang tidak memenuhi ketentuan mengenai tata cara pemuatan, daya angkut, dan dimensi kendaraan dikenakan sanksi tegas." },
+            { no: 34, judul: "Pemasangan Segitiga Pengaman", kategori: "Aturan", pasal: "UU No. 22/2009 Pasal 121", detail: "Saat kendaraan mogok atau berhenti darurat di jalan, pengemudi wajib memasang segitiga pengaman di belakang kendaraan pada jarak yang aman." },
+            { no: 35, judul: "Larangan Modifikasi Dimensi", kategori: "Persiapan", pasal: "UU No. 22/2009 Pasal 277", detail: "Modifikasi kendaraan yang mengubah sasis atau dimensi tanpa uji tipe resmi dinas terkait dikategorikan sebagai pelanggaran hukum berat." },
+            { no: 36, judul: "Etika Memasuki Bundaran", kategori: "Aturan", pasal: "UU No. 22/2009 Pasal 113", detail: "Pengendara yang hendak memasuki persimpangan bundaran wajib memberikan prioritas kepada kendaraan yang sudah berada di dalam bundaran terlebih dahulu." },
+            { no: 37, judul: "Penggunaan Sirine & Rotator", kategori: "Aturan", pasal: "UU No. 22/2009 Pasal 59", detail: "Lampu rotator warna biru/merah beserta sirine dilarang keras dipasang pada kendaraan pribadi; hak eksklusif hanya untuk kendaraan operasional darurat." },
+            { no: 38, judul: "Menghalangi Kendaraan Prioritas", kategori: "Sanksi", pasal: "UU No. 22/2009 Pasal 287 Ayat 4", detail: "Sengaja menghalangi atau tidak memberi jalan bagi kendaraan darurat yang membunyikan sirine dipidana kurungan paling lama 1 bulan atau denda Rp 250.000." },
+            { no: 39, judul: "Kewajiban Menyeberang di Zebra Cross", kategori: "Keselamatan", pasal: "UU No. 22/2009 Pasal 131", detail: "Pejalan kaki wajib menggunakan fasilitas penyeberangan (zebra cross atau JPO) demi meminimalkan risiko tertabrak arus kendaraan berkecepatan tinggi." },
+            { no: 40, judul: "Mengemudi Saat Mengantuk", kategori: "Keselamatan", pasal: "UU No. 22/2009 Pasal 283", detail: "Kondisi mengantuk atau kelelahan ekstrem setara dengan mengemudi tanpa konsentrasi penuh. Segera beristirahat di rest area terdekat." },
+            { no: 41, judul: "Larangan Berkendara di Trotoar", kategori: "Aturan", pasal: "UU No. 22/2009 Pasal 284", detail: "Trotoar diperuntukkan khusus bagi pejalan kaki. Pengendara motor yang menyerobot trotoar diancam denda kurungan maupun administratif." },
+            { no: 42, judul: "Kelengkapan Kaca Spion", kategori: "Persiapan", pasal: "UU No. 22/2009 Pasal 285 Ayat 1", detail: "Setiap sepeda motor wajib dipasangi minimal dua kaca spion yang berfungsi mengurangi blind spot di belakang pengemudi." },
+            { no: 43, judul: "Larangan Mengemudi di Bawah Umur", kategori: "Sanksi", pasal: "UU No. 22/2009 Pasal 281", detail: "Anak di bawah usia 17 tahun dilarang keras mengendarai kendaraan bermotor di jalan umum karena secara hukum belum layak memiliki SIM." },
+            { no: 44, judul: "Etika Melewati Genangan Air", kategori: "Aturan", pasal: "UU No. 22/2009 Pasal 116", detail: "Kurangi laju kendaraan ketika melewati jalan becek atau bergenangan agar cipratan air tidak mengenai pejalan kaki atau pengendara lain." },
+            { no: 45, judul: "Menyalakan Lampu Hazard Saat Mogok", kategori: "Keselamatan", pasal: "UU No. 22/2009 Pasal 121", detail: "Lampu hazard wajib diaktifkan bersamaan dengan pemasangan segitiga pengaman saat kendaraan mengalami kendala mesin di tengah perjalanan." },
+            { no: 46, judul: "Kewajiban Menjaga Jarak Samping", kategori: "Keselamatan", pasal: "UU No. 22/2009 Pasal 106 Ayat 2", detail: "Saat mendahului pesepeda, pejalan kaki, atau kendaraan lain, pengemudi wajib menyisakan ruang jarak samping yang aman dan longgar." },
+            { no: 47, judul: "Aturan Penggunaan Jalur Busway", kategori: "Sanksi", pasal: "UU No. 22/2009 Pasal 287", detail: "Menerobos lajur khusus angkutan umum massal yang telah ditetapkan rambunya dikenakan sanksi denda maksimal hingga Rp 500.000." },
+            { no: 48, judul: "Larangan Membuang Sampah", kategori: "Keselamatan", pasal: "UU No. 22/2009 Pasal 310", detail: "Membuang sampah, botol kosong, atau puntung rokok dari dalam jendela kendaraan dapat membahayakan keselamatan pengendara di belakang Anda." },
+            { no: 49, judul: "Aturan Mengemudi di Tengah Kabut", kategori: "Keselamatan", pasal: "UU No. 22/2009 Pasal 116", detail: "Nyalakan lampu kabut (fog lamp) dan kurangi laju kecepatan di bawah batas normal jika jalanan tertutup kabut tebal atau asap pekat." },
+            { no: 50, judul: "Etika Klakson di Area Sensitif", kategori: "Aturan", pasal: "Aturan Etika Berkendara", detail: "Hindari penggunaan klakson secara beruntun atau berlebihan di dekat area sensitif seperti rumah sakit, tempat ibadah, dan sekolah." }
+        ];
+
+        // SIMULASI CUACA REAL-TIME
+        const daftarCuaca = [
+            { teks: "Cerah & Kering - Jarak pandang aman maksimal. Jaga kecepatan wajar.", badge: "Cerah", warna: "from-amber-500 to-orange-600" },
+            { teks: "Hujan Sedang - Aspal licin & bahaya aquaplaning. Kurangi kecepatan 20km/jam!", badge: "Hujan", warna: "from-blue-600 to-indigo-800" },
+            { teks: "Mendung Tebal - Berpotensi hujan lebat. Nyalakan lampu senja/dekat.", badge: "Mendung", warna: "from-slate-600 to-slate-800" },
+            { teks: "Hujan Badai & Angin - Rawan pohon tumbang & baliho roboh. Cari tempat berteduh aman!", badge: "Badai", warna: "from-red-700 to-slate-900" }
+        ];
+
+        function simulasikanCuaca() {
+            const indeksAcak = Math.floor(Math.random() * daftarCuaca.length);
+            const cuaca = daftarCuaca[indeksAcak];
+            const banner = document.querySelector(".bg-gradient-to-r");
+            banner.className = `bg-gradient-to-r ${cuaca.warna} text-white px-4 py-2.5 shadow-sm text-sm transition-all duration-500`;
+            document.getElementById("weather-badge").innerText = cuaca.badge;
+            document.getElementById("weather-text").innerText = cuaca.teks;
+        }
+
+        // ALUR IZIN LOKASI & INITIAL ONLOAD
+        function prosesIzinLokasi(isGranted) {
+            // Sembunyikan modal persetujuan
+            document.getElementById("modal-izin-lokasi").classList.add("hidden");
+
+            if (isGranted) {
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(
+                        (position) => {
+                            userLocation.lat = position.coords.latitude;
+                            userLocation.lng = position.coords.longitude;
+                            console.log("Lokasi real pengguna dikunci:", userLocation);
+                            showToast("Akses GPS berhasil diberikan secara otomatis!", "fa-solid fa-location-dot", "text-emerald-400");
+                            initAllMaps();
+                        },
+                        (error) => {
+                            console.warn("Kesalahan Geolocation atau Izin browser ditolak, menggunakan fallback.", error);
+                            showToast("Izin GPS bermasalah, menggunakan lokasi default.", "fa-solid fa-triangle-exclamation", "text-amber-500");
+                            initAllMaps();
+                        }
+                    );
+                } else {
+                    initAllMaps();
+                }
+            } else {
+                showToast("Menggunakan lokasi default.", "fa-solid fa-circle-info", "text-slate-400");
+                initAllMaps();
+            }
+
+            // Muat data pendukung
+            loadBukuEdukasi();
+            loadLeaderboard();
+        }
+
+        // HELPER: Ambil nama alamat bahasa Indonesia nyata dari nominatim / generator fallback
+        async function dapatkanAlamatDariKoordinat(lat, lng) {
+            try {
+                const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`, {
+                    headers: { 'Accept-Language': 'id' }
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data && data.display_name) {
+                        return data.display_name;
+                    }
+                }
+            } catch (err) {
+                console.warn("Gagal menghubungi server reverse-geocoding, memakai generator lokal.");
+            }
+            // Fallback generated address
+            const jalanNames = ["Ahmad Yani", "Panglima Batur", "Kebun Raya", "Sultan Adam", "Raden Patah", "Aksara Jaga Aman"];
+            const kelurahanNames = ["Guntung Manggis", "Loktabat Utara", "Syamsudin Noor", "Banjarbaru", "Komet"];
+            const randJalan = jalanNames[Math.floor(Math.abs(lat * 100) % jalanNames.length)];
+            const randKel = kelurahanNames[Math.floor(Math.abs(lng * 100) % kelurahanNames.length)];
+            const randNo = Math.floor(Math.abs(lat + lng) * 1000) % 120 + 1;
+            return `Jl. ${randJalan} No. ${randNo}, Kel. ${randKel}, Banjarbaru, Kalimantan Selatan`;
+        }
+
+        // INIASIALISASI SEMUA PETA (LEAFLET)
+        function initAllMaps() {
+            // 1. Peta Jaga Aman Utama
+            if (!currentMap) {
+                currentMap = L.map('main-map').setView([userLocation.lat, userLocation.lng], 15);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(currentMap);
+                
+                // Marker Lokasi Anda
+                userTrackingMarker = L.marker([userLocation.lat, userLocation.lng], {
+                    icon: L.divIcon({
+                        className: 'custom-pulsing-dot-container',
+                        html: '<div class="custom-pulsing-dot"></div>',
+                        iconSize: [20, 20]
+                    })
+                }).addTo(currentMap).bindPopup("<b>Lokasi Anda Saat Ini</b>").openPopup();
+
+                renderPetaElemen();
+            }
+
+            // 2. Peta Laporan Jalan Rusak
+            if (!reportMap) {
+                reportMap = L.map('lapor-map').setView([userLocation.lat, userLocation.lng], 15);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(reportMap);
+
+                // Tandai lokasi awal
+                laporMarker = L.marker([userLocation.lat, userLocation.lng], { draggable: true }).addTo(reportMap);
+                selectedLaporCoords = { lat: userLocation.lat, lng: userLocation.lng };
+                perbaruiTampilanAlamatLapor(userLocation.lat, userLocation.lng);
+
+                // Event geser marker
+                laporMarker.on('dragend', function(e) {
+                    const pos = laporMarker.getLatLng();
+                    selectedLaporCoords = { lat: pos.lat, lng: pos.lng };
+                    perbaruiTampilanAlamatLapor(pos.lat, pos.lng);
+                });
+
+                // Event klik pada peta untuk memindahkan pin laporan
+                reportMap.on('click', function(e) {
+                    laporMarker.setLatLng(e.latlng);
+                    selectedLaporCoords = { lat: e.latlng.lat, lng: e.latlng.lng };
+                    perbaruiTampilanAlamatLapor(e.latlng.lat, e.latlng.lng);
+                });
+            }
+        }
+
+        async function perbaruiTampilanAlamatLapor(lat, lng) {
+            document.getElementById("address-display").innerText = "Menerjemahkan koordinat menjadi alamat jalan...";
+            const alamat = await dapatkanAlamatDariKoordinat(lat, lng);
+            document.getElementById("address-display").innerText = alamat;
+        }
+
+        // TRIGGER TRACKING LOKASI SAYA (PETA UTAMA)
+        function trackingLokasiSaya() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition((position) => {
+                    userLocation.lat = position.coords.latitude;
+                    userLocation.lng = position.coords.longitude;
+                    
+                    if (userTrackingMarker) {
+                        userTrackingMarker.setLatLng([userLocation.lat, userLocation.lng]).bindPopup("<b>Lokasi Terkini Berhasil Dikunci</b>").openPopup();
+                    }
+                    currentMap.setView([userLocation.lat, userLocation.lng], 16);
+                    showToast("GPS Berhasil Memperbarui Lokasi Anda!", "fa-solid fa-location-crosshairs", "text-emerald-400");
+                }, () => {
+                    showToast("Gagal mendeteksi lokasi real-time.", "fa-solid fa-triangle-exclamation", "text-red-400");
+                });
+            }
+        }
+
+        // TRACKING OTOMATIS DI BAGIAN LAPORAN JALAN RUSAK
+        function laporAutoTrack() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition((position) => {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    
+                    selectedLaporCoords = { lat: lat, lng: lng };
+                    if (laporMarker) {
+                        laporMarker.setLatLng([lat, lng]);
+                    }
+                    if (reportMap) {
+                        reportMap.setView([lat, lng], 16);
+                    }
+                    perbaruiTampilanAlamatLapor(lat, lng);
+                    showToast("GPS mengunci lokasi kerusakan jalan!", "fa-solid fa-compass", "text-emerald-400");
+                }, () => {
+                    showToast("Gagal melacak lokasi Anda. Silakan pilih manual di peta.", "fa-solid fa-triangle-exclamation", "text-amber-500");
+                });
+            }
+        }
+
+        // RENDER MARKERS PADA PETA UTAMA
+        function renderPetaElemen() {
+            Object.keys(mapMarkers).forEach(key => {
+                mapMarkers[key].forEach(marker => currentMap.removeLayer(marker));
+                mapMarkers[key] = [];
+            });
+
+            // 1. Rambu Lalu Lintas
+            masterRambu.forEach(item => {
+                let colorClass = 'bg-blue-600';
+                if (item.warna === 'merah') colorClass = 'bg-red-600 border-2 border-white';
+                else if (item.warna === 'kuning') colorClass = 'bg-amber-500 text-slate-900 border-2 border-white';
+                else if (item.warna === 'biru') colorClass = 'bg-blue-600 border-2 border-white';
+                else if (item.warna === 'hijau') colorClass = 'bg-emerald-600 border-2 border-white';
+
+                const iconToUse = item.icon || 'fa-signs-post';
+
+                const customIcon = L.divIcon({
+                    html: `<div class="${colorClass} w-8 h-8 rounded-full flex items-center justify-center text-white text-xs shadow-md"><i class="fa-solid ${iconToUse}"></i></div>`,
+                    className: 'custom-div-icon',
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
+                });
+
+                const m = L.marker([item.lat, item.lng], { icon: customIcon }).addTo(currentMap);
+                
+                const popupContent = `
+                    <div class="p-3 max-w-xs space-y-2">
+                        <div class="flex items-center gap-1.5 text-blue-700 font-bold text-xs uppercase tracking-wider">
+                            <i class="fa-solid fa-circle-info"></i> Info Rambu Jalan
+                        </div>
+                        <h4 class="font-extrabold text-sm text-slate-900">${item.nama}</h4>
+                        <p class="text-xs text-slate-600 leading-relaxed">${item.edu}</p>
+                        <div class="bg-blue-50 p-2 rounded-lg border border-blue-100 mt-1">
+                            <span class="text-[10px] font-bold text-blue-800 block uppercase"><i class="fa-solid fa-graduation-cap"></i> Tips Aman</span>
+                            <span class="text-[10px] text-blue-700 leading-normal block">Patuhi demi keselamatan bersama & menghindari sanksi undang-undang lalu lintas yang berlaku.</span>
+                        </div>
+                    </div>
+                `;
+                m.bindPopup(popupContent);
+                mapMarkers.rambu.push(m);
+            });
+
+            // 2. Titik Rawan Kecelakaan
+            masterRawan.forEach(item => {
+                const customIcon = L.divIcon({
+                    html: `<div class="bg-red-500 text-white w-8 h-8 rounded-full flex items-center justify-center text-xs shadow-md animate-pulse border-2 border-white"><i class="fa-solid fa-triangle-exclamation"></i></div>`,
+                    className: 'custom-div-icon',
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
+                });
+
+                const m = L.marker([item.lat, item.lng], { icon: customIcon }).addTo(currentMap);
+                const popupContent = `
+                    <div class="p-3 max-w-xs space-y-1.5">
+                        <span class="text-[10px] font-bold uppercase text-red-600 bg-red-50 px-2 py-0.5 rounded-md"><i class="fa-solid fa-triangle-exclamation"></i> Zona Rawan</span>
+                        <h4 class="font-extrabold text-sm text-slate-900 mt-1">${item.nama}</h4>
+                        <p class="text-xs text-slate-600">${item.detail}</p>
+                        <div class="text-[10px] text-red-500 font-semibold"><i class="fa-solid fa-shield-halved"></i> Tingkat Bahaya: ${item.bahaya}</div>
+                    </div>
+                `;
+                m.bindPopup(popupContent);
+                mapMarkers.rawan.push(m);
+            });
+
+            // 3. Rumah Sakit
+            masterDarurat.filter(d => d.tipe === 'rs').forEach(item => {
+                const customIcon = L.divIcon({
+                    html: `<div class="bg-emerald-600 text-white w-8 h-8 rounded-full flex items-center justify-center text-xs shadow-md"><i class="fa-solid fa-hospital"></i></div>`,
+                    className: 'custom-div-icon',
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
+                });
+
+                const m = L.marker([item.lat, item.lng], { icon: customIcon }).addTo(currentMap);
+                const popupContent = `
+                    <div class="p-3 max-w-xs space-y-1">
+                        <span class="text-[10px] font-bold text-emerald-600 uppercase tracking-wider block"><i class="fa-solid fa-kit-medical"></i> Layanan Medis</span>
+                        <h4 class="font-extrabold text-sm text-slate-900">${item.nama}</h4>
+                        <p class="text-xs text-slate-500">${item.detail}</p>
+                        <a href="tel:${item.telp}" class="text-xs font-bold text-emerald-600 block mt-1 hover:underline"><i class="fa-solid fa-phone"></i> Hubungi: ${item.telp}</a>
+                    </div>
+                `;
+                m.bindPopup(popupContent);
+                mapMarkers.rs.push(m);
+            });
+
+            // 4. Kantor Polisi
+            masterDarurat.filter(d => d.tipe === 'polisi').forEach(item => {
+                const customIcon = L.divIcon({
+                    html: `<div class="bg-indigo-600 text-white w-8 h-8 rounded-full flex items-center justify-center text-xs shadow-md"><i class="fa-solid fa-building-shield"></i></div>`,
+                    className: 'custom-div-icon',
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
+                });
+
+                const m = L.marker([item.lat, item.lng], { icon: customIcon }).addTo(currentMap);
+                const popupContent = `
+                    <div class="p-3 max-w-xs space-y-1">
+                        <span class="text-[10px] font-bold text-indigo-600 uppercase tracking-wider block"><i class="fa-solid fa-shield"></i> Pos Keamanan</span>
+                        <h4 class="font-extrabold text-sm text-slate-900">${item.nama}</h4>
+                        <p class="text-xs text-slate-500">${item.detail}</p>
+                        <a href="tel:${item.telp}" class="text-xs font-bold text-indigo-600 block mt-1 hover:underline"><i class="fa-solid fa-phone"></i> Hubungi: ${item.telp}</a>
+                    </div>
+                `;
+                m.bindPopup(popupContent);
+                mapMarkers.polisi.push(m);
+            });
+
+            // 5. Laporan Jalan Rusak
+            masterLaporanJalan.forEach(item => {
+                let badgeColor = 'bg-amber-100 text-amber-800';
+                let markerBg = 'bg-amber-500 border-2 border-white';
+                if (item.status === 'Sedang Diperbaiki') {
+                    badgeColor = 'bg-blue-100 text-blue-800';
+                    markerBg = 'bg-blue-500 border-2 border-white animate-pulse';
+                } else if (item.status === 'Laporan Selesai') {
+                    badgeColor = 'bg-emerald-100 text-emerald-800';
+                    markerBg = 'bg-emerald-600 border-2 border-white';
+                }
+
+                const customIcon = L.divIcon({
+                    html: `<div class="${markerBg} w-8 h-8 rounded-full flex items-center justify-center text-white text-xs shadow-lg"><i class="fa-solid fa-road-barrier"></i></div>`,
+                    className: 'custom-div-icon',
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
+                });
+
+                const m = L.marker([item.lat, item.lng], { icon: customIcon }).addTo(currentMap);
+                const popupContent = `
+                    <div class="p-3 max-w-xs space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-bold text-slate-500">Oleh: ${item.pelapor}</span>
+                            <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded ${badgeColor}">${item.status}</span>
+                        </div>
+                        <h4 class="font-extrabold text-sm text-slate-900">${item.kategori}</h4>
+                        <p class="text-xs font-bold text-slate-500 leading-normal"><i class="fa-solid fa-map-pin"></i> ${item.alamat || "Alamat terdeteksi"}</p>
+                        <p class="text-xs text-slate-600 leading-relaxed">${item.deskripsi}</p>
+                        ${item.foto ? `<img src="${item.foto}" class="w-full h-20 object-cover rounded-lg border mt-1">` : ''}
+                        <span class="text-[9px] text-slate-400 block"><i class="fa-solid fa-calendar-days"></i> Dilaporkan: ${item.tanggal}</span>
+                    </div>
+                `;
+                m.bindPopup(popupContent);
+                mapMarkers.rusak.push(m);
+            });
+
+            toggleLayers();
+        }
+
+        // TOGGLE FILTER LAPISAN PETA
+        function toggleLayers() {
+            if (!currentMap) return;
+
+            const layers = {
+                rambu: document.getElementById("filter-rambu").checked,
+                rawan: document.getElementById("filter-rawan").checked,
+                rs: document.getElementById("filter-rs").checked,
+                polisi: document.getElementById("filter-polisi").checked,
+                rusak: document.getElementById("filter-rusak").checked
+            };
+
+            Object.keys(layers).forEach(key => {
+                mapMarkers[key].forEach(marker => {
+                    if (layers[key]) {
+                        currentMap.addLayer(marker);
+                    } else {
+                        currentMap.removeLayer(marker);
+                    }
+                });
+            });
+        }
+
+        // SWITCH TAB NAVIGATION
+        function switchTab(tabId) {
+            activeTab = tabId;
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.className = "tab-btn px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-300 hover:bg-slate-800 hover:text-white";
+            });
+
+            const targetContent = document.getElementById(`tab-${tabId}`);
+            if (targetContent) targetContent.classList.remove('hidden');
+
+            const activeBtn = document.getElementById(`btn-tab-${tabId}`);
+            if (activeBtn) {
+                if (tabId === 'petugas-login' || tabId === 'petugas-dashboard') {
+                    activeBtn.className = "tab-btn px-4 py-2 rounded-lg text-sm font-semibold transition bg-amber-950/40 text-amber-400";
+                } else {
+                    activeBtn.className = "tab-btn px-4 py-2 rounded-lg text-sm font-semibold transition bg-slate-800 text-emerald-400";
+                }
+            }
+
+            setTimeout(() => {
+                if (tabId === 'peta' && currentMap) {
+                    currentMap.invalidateSize();
+                } else if (tabId === 'lapor' && reportMap) {
+                    reportMap.invalidateSize();
+                } else if (tabId === 'petugas-dashboard' && petugasMap) {
+                    petugasMap.invalidateSize();
+                }
+            }, 100);
+        }
+
+        function toggleMobileMenu() {
+            const menu = document.getElementById("mobile-menu");
+            menu.classList.toggle("hidden");
+        }
+
+        // BUKU EDUKASI - RENDER CARDS
+        function loadBukuEdukasi() {
+            const container = document.getElementById("edukasi-container");
+            container.innerHTML = "";
+
+            masterEdukasi.forEach(item => {
+                let catColor = "bg-blue-100 text-blue-800";
+                if (item.kategori === "Keselamatan") catColor = "bg-red-100 text-red-800";
+                else if (item.kategori === "Sanksi") catColor = "bg-amber-100 text-amber-800";
+                else if (item.kategori === "Aturan") catColor = "bg-indigo-100 text-indigo-800";
+
+                const card = `
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between hover:shadow-md hover:border-slate-300 transition duration-200 card-edu-item" data-kategori="${item.kategori}" data-keyword="${item.judul.toLowerCase()} ${item.pasal.toLowerCase()} ${item.detail.toLowerCase()}">
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${catColor}">${item.kategori}</span>
+                                <span class="text-[10px] font-bold text-slate-400">ID: #${item.no}</span>
+                            </div>
+                            <h3 class="font-extrabold text-base text-slate-950">${item.judul}</h3>
+                            <p class="text-xs text-slate-600 leading-relaxed">${item.detail}</p>
+                        </div>
+                        <div class="border-t border-slate-100 pt-3 mt-4 flex items-center justify-between">
+                            <span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-1 rounded"><i class="fa-solid fa-gavel"></i> ${item.pasal}</span>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += card;
+            });
+        }
+
+        // BUKU EDUKASI - FILTER & SEARCH SYSTEM
+        function filterEdukasi() {
+            const searchVal = document.getElementById("edukasi-search").value.toLowerCase();
+            const categoryVal = document.getElementById("edukasi-category").value;
+
+            document.querySelectorAll(".card-edu-item").forEach(card => {
+                const keywords = card.getAttribute("data-keyword");
+                const category = card.getAttribute("data-kategori");
+
+                const matchesSearch = keywords.includes(searchVal);
+                const matchesCategory = (categoryVal === "Semua" || category === categoryVal);
+
+                if (matchesSearch && matchesCategory) {
+                    card.classList.remove("hidden");
+                } else {
+                    card.classList.add("hidden");
+                }
+            });
+        }
+
+        // GAMIFIKASI - SAFETY CHECKLIST PROGRESS
+        function updateChecklistProgress() {
+            const total = document.querySelectorAll(".chk-safety").length;
+            const checked = document.querySelectorAll(".chk-safety:checked").length;
+            
+            document.getElementById("ready-points-status").innerText = `${checked} / ${total} Terpenuhi`;
+
+            const btnClaim = document.getElementById("btn-klaim-safety");
+            if (checked === total) {
+                btnClaim.removeAttribute("disabled");
+                btnClaim.className = "w-full mt-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 text-sm shadow shadow-emerald-500/20";
+            } else {
+                btnClaim.setAttribute("disabled", "true");
+                btnClaim.className = "w-full mt-4 bg-slate-100 text-slate-400 font-bold py-2.5 rounded-xl cursor-not-allowed transition flex items-center justify-center gap-1.5 text-sm";
+            }
+        }
+
+        function klaimPoinKeselamatan() {
+            userPoints += 50;
+            showToast("Bagus! Kesiapan berkendara dikonfirmasi. +50 Poin ditambahkan!", "fa-solid fa-medal", "text-amber-400");
+            
+            document.querySelectorAll(".chk-safety").forEach(chk => {
+                chk.checked = false;
+                chk.setAttribute("disabled", "true");
+            });
+            updateChecklistProgress();
+            updateUserPointsOnUI();
+        }
+
+        function updateUserPointsOnUI() {
+            document.getElementById("user-points-info").innerText = `${userPoints} Poin`;
+            
+            const userIndex = leaderboardData.findIndex(item => item.nama.includes("Anda"));
+            if (userIndex !== -1) {
+                leaderboardData[userIndex].poin = userPoints;
+                leaderboardData[userIndex].laporan = userReportsCount;
+            }
+
+            leaderboardData.sort((a, b) => b.poin - a.poin);
+            
+            leaderboardData.forEach((item, index) => {
+                item.rank = index + 1;
+                if (item.nama.includes("Anda")) {
+                    document.getElementById("user-rank-info").innerText = `Peringkat ${item.rank}`;
+                }
+            });
+
+            loadLeaderboard();
+        }
+
+        // LEADERBOARD - GENERATE LIST
+        function loadLeaderboard() {
+            const list = document.getElementById("leaderboard-list");
+            list.innerHTML = "";
+
+            leaderboardData.forEach(item => {
+                let badgeClass = "bg-slate-100 text-slate-800";
+                if (item.rank === 1) badgeClass = "bg-amber-100 text-amber-700 font-extrabold";
+                else if (item.rank === 2) badgeClass = "bg-slate-200 text-slate-700 font-bold";
+                else if (item.rank === 3) badgeClass = "bg-orange-100 text-orange-700";
+
+                const row = `
+                    <div class="flex items-center justify-between p-2 rounded-xl border border-slate-100 hover:bg-slate-50 transition">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-6 h-6 rounded-lg flex items-center justify-center text-xs ${badgeClass}">${item.rank}</span>
+                            <div class="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold">
+                                ${item.avatar}
+                            </div>
+                            <div>
+                                <span class="text-xs font-bold text-slate-800">${item.nama}</span>
+                                <span class="text-[10px] text-slate-400 block">${item.laporan} Kontribusi Laporan</span>
+                            </div>
+                        </div>
+                        <span class="text-xs font-bold text-slate-700">${item.poin} Poin</span>
+                    </div>
+                `;
+                list.innerHTML += row;
+            });
+
+            updateMisiProgressBar();
+        }
+
+        function updateMisiProgressBar() {
+            const progress1 = userReportsCount >= 1 ? 100 : 0;
+            document.getElementById("mission-1-bar").style.width = `${progress1}%`;
+            document.getElementById("mission-1-text").innerText = `${userReportsCount >= 1 ? 1 : 0} / 1 Laporan`;
+
+            const currentM2 = Math.min(userReportsCount, 3);
+            const progress2 = (currentM2 / 3) * 100;
+            document.getElementById("mission-2-bar").style.width = `${progress2}%`;
+            document.getElementById("mission-2-text").innerText = `${currentM2} / 3 Laporan`;
+        }
+
+        // FOTO PREVIEW LAPORAN
+        function previewFotoLaporan(event) {
+            const reader = new FileReader();
+            reader.onload = function() {
+                const img = document.getElementById("img-preview");
+                img.src = reader.result;
+                document.getElementById("upload-prompt").classList.add("hidden");
+                document.getElementById("upload-preview").classList.remove("hidden");
+            };
+            if (event.target.files[0]) {
+                reader.readAsDataURL(event.target.files[0]);
+            }
+        }
+
+        function cancelPreviewFoto(event) {
+            event.stopPropagation();
+            event.preventDefault();
+            document.getElementById("lapor-foto").value = "";
+            document.getElementById("img-preview").src = "";
+            document.getElementById("upload-prompt").classList.remove("hidden");
+            document.getElementById("upload-preview").classList.add("hidden");
+        }
+
+        // FORM SUBMISSION LAPORAN JALAN RUSAK
+        async function submitLaporanJalan(event) {
+            event.preventDefault();
+
+            if (!selectedLaporCoords) {
+                showToast("Silakan tentukan titik lokasi laporan di peta dulu!", "fa-solid fa-triangle-exclamation", "text-amber-500");
+                return;
+            }
+
+            const deskripsi = document.getElementById("lapor-deskripsi").value;
+            const kategori = document.getElementById("lapor-kategori").value;
+            const fotoPreview = document.getElementById("img-preview").src || null;
+            const alamatTerkunci = document.getElementById("address-display").innerText;
+
+            const laporBaru = {
+                id: 'lp_' + Date.now(),
+                lat: selectedLaporCoords.lat,
+                lng: selectedLaporCoords.lng,
+                alamat: alamatTerkunci,
+                deskripsi: deskripsi,
+                kategori: kategori,
+                pelapor: 'Pengguna Tamu (Anda)',
+                foto: fotoPreview,
+                status: 'Laporan Diterima',
+                tanggal: 'Hari ini'
+            };
+
+            masterLaporanJalan.push(laporBaru);
+            userReportsCount++;
+            userPoints += 100;
+
+            updateUserPointsOnUI();
+            renderPetaElemen();
+
+            document.getElementById("form-laporan-rusak").reset();
+            cancelPreviewFoto(event);
+
+            showToast("Laporan Berhasil Terkirim! Anda Mendapatkan +100 Poin!", "fa-solid fa-circle-check", "text-emerald-400");
+            
+            switchTab('peta');
+            
+            if (currentMap) {
+                currentMap.setView([laporBaru.lat, laporBaru.lng], 16);
+            }
+        }
+
+        // VERIFIKASI PIN PORTAL PETUGAS PU
+        function verifikasiPinPetugas() {
+            const pin = document.getElementById("input-pin-petugas").value;
+            if (pin === "12072009") {
+                isPetugasAuthenticated = true;
+                showToast("Akses Diterima! Selamat bekerja, Petugas PU.", "fa-solid fa-user-shield", "text-emerald-400");
+                
+                switchTab('petugas-dashboard');
+                document.getElementById("btn-tab-petugas-login").classList.add("hidden");
+
+                setTimeout(() => {
+                    initPetugasMap();
+                }, 150);
+
+                loadPetugasLaporanList();
+            } else {
+                showToast("PIN Petugas Salah! Akses ditolak.", "fa-solid fa-user-lock", "text-red-500");
+                document.getElementById("input-pin-petugas").value = "";
+            }
+        }
+
+        function logoutPetugas() {
+            isPetugasAuthenticated = false;
+            document.getElementById("input-pin-petugas").value = "";
+            document.getElementById("btn-tab-petugas-login").classList.remove("hidden");
+            switchTab('peta');
+            showToast("Sesi Petugas PU Berhasil Ditutup.", "fa-solid fa-right-from-bracket", "text-slate-400");
+        }
+
+        // INISIALISASI PETA KHUSUS PETUGAS PU
+        function initPetugasMap() {
+            if (!petugasMap) {
+                petugasMap = L.map('petugas-map').setView([userLocation.lat, userLocation.lng], 15);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(petugasMap);
+
+                petugasMap.on('click', function(e) {
+                    bukaModalPasangRambu(e.latlng.lat, e.latlng.lng);
+                });
+            }
+
+            renderPetugasMapElements();
+        }
+
+        // RENDER PENANDA DI PETA KHUSUS PETUGAS
+        function renderPetugasMapElements() {
+            petugasMarkers.forEach(m => petugasMap.removeLayer(m));
+            petugasMarkers = [];
+
+            // 1. Gambar Semua Rambu
+            masterRambu.forEach(item => {
+                let colorClass = 'bg-blue-600';
+                if (item.warna === 'merah') colorClass = 'bg-red-600 border-2 border-white';
+                else if (item.warna === 'kuning') colorClass = 'bg-amber-500 text-slate-900 border-2 border-white';
+                else if (item.warna === 'biru') colorClass = 'bg-blue-600 border-2 border-white';
+                else if (item.warna === 'hijau') colorClass = 'bg-emerald-600 border-2 border-white';
+
+                const iconToUse = item.icon || 'fa-signs-post';
+
+                const customIcon = L.divIcon({
+                    html: `<div class="${colorClass} w-8 h-8 rounded-full flex items-center justify-center text-white text-xs shadow-md"><i class="fa-solid ${iconToUse}"></i></div>`,
+                    className: 'custom-div-icon',
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
+                });
+
+                const m = L.marker([item.lat, item.lng], { icon: customIcon, draggable: true }).addTo(petugasMap);
+                
+                m.on('dragend', function(e) {
+                    const barupos = m.getLatLng();
+                    item.lat = barupos.lat;
+                    item.lng = barupos.lng;
+                    showToast(`Rambu "${item.nama}" digeser ke lokasi baru!`, "fa-solid fa-arrows-up-down-left-right", "text-amber-400");
+                    renderPetaElemen();
+                });
+
+                m.bindPopup(`<b>${item.nama}</b><br><span class="text-xs text-slate-500">Geser ikon ini langsung di peta petugas untuk memindahkan lokasi.</span>`);
+                petugasMarkers.push(m);
+            });
+
+            // 2. Gambar Semua Kerusakan Jalan
+            masterLaporanJalan.forEach(item => {
+                let markerBg = 'bg-amber-500 border-2 border-white';
+                if (item.status === 'Sedang Diperbaiki') markerBg = 'bg-blue-500 border-2 border-white animate-pulse';
+                else if (item.status === 'Laporan Selesai') markerBg = 'bg-emerald-600 border-2 border-white';
+
+                const customIcon = L.divIcon({
+                    html: `<div class="${markerBg} w-8 h-8 rounded-full flex items-center justify-center text-white text-xs shadow-md"><i class="fa-solid fa-road-barrier"></i></div>`,
+                    className: 'custom-div-icon',
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
+                });
+
+                const m = L.marker([item.lat, item.lng], { icon: customIcon }).addTo(petugasMap);
+                m.bindPopup(`<b>${item.kategori} (Warga)</b><br><span class="text-xs">${item.deskripsi}</span>`);
+                petugasMarkers.push(m);
+            });
+        }
+
+        // PETUGAS PU: BUKA MODAL PASANG RAMBU
+        async function bukaModalPasangRambu(lat, lng) {
+            clickedMapCoordsForRambu = { lat: lat, lng: lng };
+            document.getElementById("modal-rambu-lat").value = lat;
+            document.getElementById("modal-rambu-lng").value = lng;
+            
+            document.getElementById("modal-rambu-alamat-preview").innerText = "Mengonversi koordinat peta ke alamat fisik...";
+            
+            const alamatFisik = await dapatkanAlamatDariKoordinat(lat, lng);
+            document.getElementById("modal-rambu-alamat-preview").innerText = alamatFisik;
+            
+            // Bersihkan form agar diisi manual oleh petugas sendiri!
+            document.getElementById("modal-rambu-nama").value = "";
+            document.getElementById("modal-rambu-alasan").value = "";
+
+            document.getElementById("modal-tambah-rambu").classList.remove("hidden");
+        }
+
+        function tutupModalRambu() {
+            document.getElementById("modal-tambah-rambu").classList.add("hidden");
+            clickedMapCoordsForRambu = null;
+        }
+
+        // PETUGAS PU: SIMPAN RAMBU BARU YANG DITAMBAHKAN DARI KETUKAN PETA
+        function simpanRambuBaru(event) {
+            event.preventDefault();
+            const lat = parseFloat(document.getElementById("modal-rambu-lat").value);
+            const lng = parseFloat(document.getElementById("modal-rambu-lng").value);
+            const warna = document.getElementById("modal-rambu-warna").value;
+            const icon = document.getElementById("modal-rambu-icon").value;
+            const nama = document.getElementById("modal-rambu-nama").value;
+            const edu = document.getElementById("modal-rambu-alasan").value;
+
+            const rambuBaru = {
+                id: 'r_' + Date.now(),
+                lat: lat,
+                lng: lng,
+                tipe: 'kustom',
+                warna: warna,
+                icon: icon,
+                nama: nama,
+                edu: edu
+            };
+
+            masterRambu.push(rambuBaru);
+            tutupModalRambu();
+
+            renderPetugasMapElements();
+            renderPetaElemen();
+
+            showToast("Sukses memasang Rambu Kustom baru di peta!", "fa-solid fa-circle-check", "text-emerald-400");
+        }
+
+        // LOAD DAFTAR LAPORAN DI SIDEBAR PETUGAS PU
+        function loadPetugasLaporanList() {
+            const container = document.getElementById("petugas-laporan-container");
+            container.innerHTML = "";
+
+            if (masterLaporanJalan.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-6">Belum ada laporan dari warga.</p>`;
+                return;
+            }
+
+            masterLaporanJalan.forEach(item => {
+                let badgeClass = "bg-amber-100 text-amber-800";
+                let actionBtn = "";
+
+                if (item.status === 'Laporan Diterima') {
+                    actionBtn = `
+                        <div class="flex items-center gap-1.5 mt-2">
+                            <button onclick="ubahStatusLaporan('${item.id}', 'Sedang Diperbaiki')" class="bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold px-2 py-1 rounded transition flex items-center gap-1">
+                                <i class="fa-solid fa-hammer"></i> Perbaiki Jalan
+                            </button>
+                        </div>
+                    `;
+                } else if (item.status === 'Sedang Diperbaiki') {
+                    badgeClass = "bg-blue-100 text-blue-800";
+                    actionBtn = `
+                        <div class="flex items-center gap-1.5 mt-2">
+                            <button onclick="ubahStatusLaporan('${item.id}', 'Laporan Selesai')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold px-2 py-1 rounded transition flex items-center gap-1">
+                                <i class="fa-solid fa-check"></i> Selesai Diperbaiki
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    badgeClass = "bg-emerald-100 text-emerald-800";
+                }
+
+                const card = `
+                    <div class="bg-slate-50 hover:bg-slate-100/80 p-3.5 rounded-xl border border-slate-200/80 space-y-1.5 transition">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[9px] font-bold text-slate-400">Oleh: ${item.pelapor}</span>
+                            <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded ${badgeClass}">${item.status}</span>
+                        </div>
+                        <h4 class="font-bold text-xs text-slate-900">${item.kategori}</h4>
+                        <p class="text-[11px] text-slate-500 font-bold leading-normal"><i class="fa-solid fa-map-pin"></i> ${item.alamat || "Alamat lokasi"}</p>
+                        <p class="text-[11px] text-slate-600 leading-normal">${item.deskripsi}</p>
+                        ${item.foto ? `<img src="${item.foto}" class="w-full h-24 object-cover rounded-lg border my-1">` : ''}
+                        
+                        <div class="flex items-center justify-between text-[10px] text-slate-400 pt-1">
+                            <span class="font-medium"><i class="fa-solid fa-calendar-days"></i> ${item.tanggal}</span>
+                            <button onclick="fokuskanPetaPetugas(${item.lat}, ${item.lng})" class="text-indigo-600 font-bold hover:underline">
+                                <i class="fa-solid fa-location-dot"></i> Lihat Lokasi
+                            </button>
+                        </div>
+                        ${actionBtn}
+                    </div>
+                `;
+                container.innerHTML += card;
+            });
+        }
+
+        function fokuskanPetaPetugas(lat, lng) {
+            if (petugasMap) {
+                petugasMap.setView([lat, lng], 17);
+                showToast("Peta bergeser ke lokasi kerusakan jalan", "fa-solid fa-location-dot", "text-indigo-400");
+            }
+        }
+
+        function ubahStatusLaporan(id, statusBaru) {
+            const index = masterLaporanJalan.findIndex(item => item.id === id);
+            if (index !== -1) {
+                masterLaporanJalan[index].status = statusBaru;
+                
+                if (statusBaru === 'Laporan Selesai') {
+                    const rawText = document.getElementById("stat-repaired").innerText;
+                    const curVal = parseInt(rawText) || 0;
+                    document.getElementById("stat-repaired").innerText = `${curVal + 1} Titik`;
+                }
+
+                showToast(`Status laporan berhasil diubah ke: "${statusBaru}"`, "fa-solid fa-circle-check", "text-emerald-400");
+                
+                loadPetugasLaporanList();
+                renderPetugasMapElements();
+                renderPetaElemen();
+            }
+        }
+
+        // SYSTEM TOAST NOTIFICATION
+        function showToast(message, iconClass = "fa-solid fa-circle-check", iconColor = "text-emerald-400") {
+            const toast = document.getElementById("toast-notif");
+            document.getElementById("toast-icon").className = `${iconColor} text-lg`;
+            document.getElementById("toast-icon").innerHTML = `<i class="${iconClass}"></i>`;
+            document.getElementById("toast-message").innerText = message;
+
+            toast.classList.remove("translate-y-24", "opacity-0");
+            toast.classList.add("translate-y-0", "opacity-100");
+
+            setTimeout(() => {
+                toast.classList.remove("translate-y-0", "opacity-100");
+                toast.classList.add("translate-y-24", "opacity-0");
+            }, 3500);
+        }
+    </script>
+</body>
+</html>
